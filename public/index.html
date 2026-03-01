@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureWave Control Center</title>
+    
+    <!-- Icons Library -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- STYLES (CSS) -->
+    <style>
+        :root {
+            --bg-app: #0f172a;
+            --bg-panel: #1e293b;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border: #334155;
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-app);
+            color: var(--text-primary);
+            font-family: system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-panel);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .brand { display: flex; align-items: center; gap: 1rem; }
+        .brand h1 { margin: 0; font-size: 1.2rem; }
+        .brand span { color: var(--text-secondary); font-weight: normal; font-size: 0.9rem;}
+
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+        }
+
+        .status-badge.secure { color: var(--success); border-color: var(--success); background: rgba(16, 185, 129, 0.1); }
+        .status-badge.danger { color: var(--danger); border-color: var(--danger); background: rgba(239, 68, 68, 0.1); animation: pulse 1s infinite; }
+
+        /* Layout */
+        .grid-container {
+            display: grid;
+            grid-template-columns: 300px 1fr 400px;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            font-weight: bold;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Controls */
+        .btn {
+            background: #334155;
+            border: 1px solid var(--border);
+            color: white;
+            padding: 1rem;
+            margin: 0.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.2s;
+        }
+        .btn:hover:not(:disabled) { background: #475569; transform: translateX(5px); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-text h4 { margin: 0; font-size: 0.9rem; }
+        .btn-text p { margin: 0; font-size: 0.7rem; color: var(--text-secondary); }
+
+        /* Visualizer */
+        .visualizer {
+            flex: 1;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+        }
+
+        .node {
+            width: 80px;
+            height: 80px;
+            background: var(--bg-panel);
+            border: 2px solid var(--border);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            transition: all 0.5s;
+        }
+        
+        .node.active { border-color: var(--success); box-shadow: 0 0 20px rgba(16, 185, 129, 0.3); }
+        .node.attack { border-color: var(--danger); box-shadow: 0 0 20px rgba(239, 68, 68, 0.3); animation: shake 0.5s infinite; }
+
+        .wire {
+            width: 6px;
+            height: 200px;
+            background: #334155;
+            position: relative;
+            border-radius: 4px;
+        }
+
+        .beam {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 0%;
+            background: linear-gradient(to bottom, var(--success), var(--primary));
+            transition: height 1s;
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        .packet {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1;
+            animation: movePacket 1s linear forwards;
+        }
+        .packet.normal { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+        .packet.attack { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+        /* Terminal */
+        .terminal-body {
+            flex: 1;
+            background: #000;
+            color: #ddd;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            padding: 1rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .log-ts { color: #555; margin-right: 8px; }
+        .log-sys { color: var(--primary); }
+        .log-err { color: var(--danger); }
+        .log-suc { color: var(--success); }
+
+        /* Animations */
+        @keyframes movePacket { from { top: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { top: 100%; opacity: 0; } }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- Top Bar -->
+    <div class="header">
+        <div class="brand">
+            <i data-lucide="shield" color="#3b82f6"></i>
+            <div>
+                <h1>SecureWave</h1>
+                <span>Control Center</span>
+            </div>
+        </div>
+        <div id="status-badge" class="status-badge">
+            <i data-lucide="x-circle" size="16"></i>
+            DISCONNECTED
+        </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="grid-container">
+        
+        <!-- Column 1: Controls -->
+        <div class="panel">
+            <div class="panel-header">
+                <i data-lucide="cpu" size="16"></i> OPERATIONS
+            </div>
+            <div style="padding: 1rem;">
+                <button id="btn-handshake" class="btn" onclick="performHandshake()">
+                    <i data-lucide="wifi"></i>
+                    <div class="btn-text">
+                        <h4>Connect</h4>
+                        <p>Initiate Handshake</p>
+                    </div>
+                </button>
+                <button id="btn-send" class="btn" onclick="sendPacket()" disabled>
+                    <i data-lucide="play"></i>
+                    <div class="btn-text">
+                        <h4>Transmit</h4>
+                        <p>Send Secure Data</p>
+                    </div>
+                </button>
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 1rem;">
+                <button id="btn-attack" class="btn" onclick="simulateAttack()" disabled>
+                    <i data-lucide="zap" color="#ef4444"></i>
+                    <div class="btn-text">
+                        <h4>Simulate Attack</h4>
+                        <p>Trigger DoS Flood</p>
+                    </div>
+                </button>
+                <button class="btn" onclick="resetSystem()">
+                    <i data-lucide="rotate-ccw"></i>
+                    <div class="btn-text">
+                        <h4>Reset</h4>
+                        <p>Clear System</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Column 2: Visualizer -->
+        <div class="panel">
+            <div class="panel-header">
+                <i data-lucide="activity" size="16"></i> NETWORK TOPOLOGY
+            </div>
+            <div class="visualizer">
+                <!-- Client Node -->
+                <div id="node-client" class="node">
+                    <i data-lucide="smartphone"></i>
+                </div>
+
+                <!-- Wire -->
+                <div class="wire">
+                    <div id="beam" class="beam"></div>
+                    <div id="packets-container"></div>
+                </div>
+
+                <!-- Server Node -->
+                <div id="node-server" class="node">
+                    <i data-lucide="server"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Column 3: Logs -->
+        <div class="panel">
+            <div class="panel-header">
+                <i data-lucide="terminal" size="16"></i> SYSTEM LOGS
+            </div>
+            
+            <div style="padding: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                <span style="font-size: 0.8rem; color: var(--text-secondary);">TRAFFIC VELOCITY</span>
+                <span id="metric-rate" style="font-weight: bold; font-family: monospace; font-size: 1.2rem;">0 pkts/s</span>
+            </div>
+
+            <div id="terminal" class="terminal-body">
+                <div style="color: #555; font-style: italic;">> System initialized...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- LOGIC SCRIPT -->
+    <script>
+        // --- State ---
+        let isConnected = false;
+        let packetHistory = [];
+        let idsTriggered = false;
+        let attackInterval = null;
+
+        // --- UI Elements ---
+        const terminal = document.getElementById('terminal');
+        const statusBadge = document.getElementById('status-badge');
+        const btnHandshake = document.getElementById('btn-handshake');
+        const btnSend = document.getElementById('btn-send');
+        const btnAttack = document.getElementById('btn-attack');
+        const beam = document.getElementById('beam');
+        const nodeClient = document.getElementById('node-client');
+        const nodeServer = document.getElementById('node-server');
+        const rateLabel = document.getElementById('metric-rate');
+
+        // --- Helpers ---
+        function log(source, msg, type='log-sys') {
+            const div = document.createElement('div');
+            const time = new Date().toLocaleTimeString('en-US', {hour12:false});
+            div.innerHTML = `<span class="log-ts">[${time}]</span> <span class="${type}">[${source}]</span> ${msg}`;
+            terminal.appendChild(div);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function updateStatus(status, type) {
+            if (type === 'secure') {
+                statusBadge.className = 'status-badge secure';
+                statusBadge.innerHTML = `<i data-lucide="lock"></i> SECURE LINK`;
+                beam.style.height = '100%';
+                nodeClient.classList.add('active');
+                nodeServer.classList.add('active');
+            } else if (type === 'danger') {
+                statusBadge.className = 'status-badge danger';
+                statusBadge.innerHTML = `<i data-lucide="alert-triangle"></i> INTRUSION DETECTED`;
+                nodeServer.classList.add('attack');
+            } else {
+                statusBadge.className = 'status-badge';
+                statusBadge.innerHTML = `<i data-lucide="x-circle"></i> DISCONNECTED`;
+                beam.style.height = '0%';
+                nodeClient.classList.remove('active');
+                nodeServer.classList.remove('active', 'attack');
+            }
+            lucide.createIcons();
+        }
+
+        // --- Actions ---
+        function performHandshake() {
+            log('SYS', 'Initiating SecureWave Protocol...');
+            btnHandshake.disabled = true;
+            
+            setTimeout(() => {
+                log('CRYPTO', 'Negotiating Kyber-1024 Keys...', 'log-sys');
+            }, 800);
+
+            setTimeout(() => {
+                isConnected = true;
+                log('SUCCESS', 'Tunnel Established (AES-256)', 'log-suc');
+                updateStatus('Secure', 'secure');
+                btnSend.disabled = false;
+                btnAttack.disabled = false;
+            }, 2000);
+        }
+
+        function sendPacket(type='normal') {
+            if (!isConnected) return;
+            if (idsTriggered && type === 'normal') {
+                log('IDS', 'Tx Blocked by Firewall', 'log-err');
+                return;
+            }
+
+            // Logic
+            packetHistory.push(Date.now());
+            
+            // Visuals
+            const pkt = document.createElement('div');
+            pkt.className = `packet ${type}`;
+            document.getElementById('packets-container').appendChild(pkt);
+            setTimeout(() => pkt.remove(), 1000);
+
+            if (!idsTriggered) {
+                const payload = type === 'attack' ? "MALICIOUS" : "Encrypted_Data";
+                log('TX', `Sent: ${payload}`, 'log-sys');
+            }
+        }
+
+        function simulateAttack() {
+            log('WARN', 'Simulating Packet Flood...', 'log-err');
+            let count = 0;
+            attackInterval = setInterval(() => {
+                sendPacket('attack');
+                count++;
+                if(count > 15) clearInterval(attackInterval);
+            }, 60);
+        }
+
+        function resetSystem() {
+            isConnected = false;
+            idsTriggered = false;
+            packetHistory = [];
+            terminal.innerHTML = '';
+            updateStatus('Disconnected', 'default');
+            btnHandshake.disabled = false;
+            btnSend.disabled = true;
+            btnAttack.disabled = true;
+            clearInterval(attackInterval);
+            log('SYS', 'System Reset.');
+        }
+
+        // --- IDS Loop (Runs every 100ms) ---
+        setInterval(() => {
+            const now = Date.now();
+            packetHistory = packetHistory.filter(t => now - t < 1000);
+            const rate = packetHistory.length;
+            rateLabel.innerText = `${rate} pkts/s`;
+
+            if (rate > 6 && !idsTriggered) {
+                idsTriggered = true;
+                log('IDS', 'ALERT: Threshold Exceeded!', 'log-err');
+                log('IDS', 'Action: Blocking Traffic', 'log-err');
+                updateStatus('Alert', 'danger');
+            }
+        }, 100);
+
+        // Initialize Icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
